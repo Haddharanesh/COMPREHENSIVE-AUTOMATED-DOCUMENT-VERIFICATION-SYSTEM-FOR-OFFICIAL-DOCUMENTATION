@@ -1,3 +1,6 @@
+# Dokploy: create a "Docker Compose" application and point to this file.
+# Alternative: use Application build type "Dockerfile" with root Dockerfile.
+
 services:
   backend:
     build:
@@ -20,11 +23,6 @@ services:
       - docintel_models:/app/trained_models
     expose:
       - "8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
 
   frontend:
     build:
@@ -32,6 +30,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+        BACKEND_URL: http://backend:8000
     restart: unless-stopped
     environment:
       BACKEND_URL: http://backend:8000
@@ -41,7 +40,6 @@ services:
       - "3000:3000"
     depends_on:
       - backend
-    # Coolify: assign domain analysis.hadcreation.in to this service
 
 volumes:
   docintel_uploads:

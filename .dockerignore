@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.git
+**/.env
+**/backend/.env
+**/frontend/.env.local
+**/storage/uploads/**
+**/storage/processed/**
+**/storage/reports/**
+**/*.db
+**/*.joblib
+**/*.pt
+**/trained_models/*.json
+**/.pytest_cache
+README.md

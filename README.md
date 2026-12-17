@@ -31,17 +31,30 @@ backend/
   trained_models/         Saved .pt / .joblib artifacts
 ```
 
-## Deploy on Coolify (`analysis.hadcreation.in`)
+## Deploy on Dokploy (`analysis.hadcreation.in`)
 
-1. In Coolify create a **Docker Compose** application (not Nixpacks).
-2. Connect GitHub repo `COMPREHENSIVE-AUTOMATED-DOCUMENT-VERIFICATION-SYSTEM-FOR-OFFICIAL-DOCUMENTATION`, branch `main`.
-3. Build path: `/`
-4. Set environment variables from `.env.production.example` (especially `DATABASE_URL`, `SECRET_KEY`, `ENCRYPTION_KEY`, `CORS_ORIGINS`).
-5. Assign domain **analysis.hadcreation.in** to the **frontend** service.
-6. Enable HTTPS / Let’s Encrypt in Coolify.
-7. Deploy.
+**Do not use Nixpacks** — this is a monorepo (Next.js + FastAPI), so Nixpacks cannot detect a single language.
 
-The frontend serves the UI and proxies `/api/*` to the backend container.
+### Option A — Application + Dockerfile (recommended for your current app)
+
+1. Open the Dokploy application settings.
+2. Change **Build Type** from `Nixpacks` → **`Dockerfile`**.
+3. Dockerfile path: `Dockerfile` (repo root).
+4. Port: **`3000`**
+5. Domain: **`analysis.hadcreation.in`**
+6. Add environment variables from `.env.production.example`:
+   - `DATABASE_URL`
+   - `SECRET_KEY`
+   - `ENCRYPTION_KEY`
+   - `CORS_ORIGINS=https://analysis.hadcreation.in`
+7. Redeploy.
+
+### Option B — Docker Compose application
+
+1. Create a **Docker Compose** app in Dokploy (not a Nixpacks Application).
+2. Compose file: `docker-compose.yml`
+3. Assign domain to the **frontend** service.
+4. Set the same environment variables, then deploy.
 
 ## Quick start
 
