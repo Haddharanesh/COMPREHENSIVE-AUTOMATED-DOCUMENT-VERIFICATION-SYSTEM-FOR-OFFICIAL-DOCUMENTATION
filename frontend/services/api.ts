@@ -6,7 +6,8 @@ import type {
   User,
 } from "@/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+// Empty = same-origin (recommended in production behind Next.js rewrites / Coolify domain)
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;

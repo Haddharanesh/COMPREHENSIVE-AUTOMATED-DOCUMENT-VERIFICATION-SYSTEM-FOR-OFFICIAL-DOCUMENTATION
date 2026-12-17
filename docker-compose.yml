@@ -1,15 +1,50 @@
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: docintel-postgres
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: docuser
-      POSTGRES_PASSWORD: docpass
-      POSTGRES_DB: doc_analysis
-    ports:
-      - "5432:5432"
+      DATABASE_URL: ${DATABASE_URL}
+      SECRET_KEY: ${SECRET_KEY}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://analysis.hadcreation.in}
+      DEBUG: ${DEBUG:-false}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-en}
+      USE_GPU: ${USE_GPU:-false}
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-15}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - docintel_uploads:/app/storage/uploads
+      - docintel_processed:/app/storage/processed
+      - docintel_reports:/app/storage/reports
+      - docintel_models:/app/trained_models
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    # Coolify: assign domain analysis.hadcreation.in to this service
 
 volumes:
-  pgdata:
+  docintel_uploads:
+  docintel_processed:
+  docintel_reports:
+  docintel_models:

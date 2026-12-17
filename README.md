@@ -31,6 +31,18 @@ backend/
   trained_models/         Saved .pt / .joblib artifacts
 ```
 
+## Deploy on Coolify (`analysis.hadcreation.in`)
+
+1. In Coolify create a **Docker Compose** application (not Nixpacks).
+2. Connect GitHub repo `COMPREHENSIVE-AUTOMATED-DOCUMENT-VERIFICATION-SYSTEM-FOR-OFFICIAL-DOCUMENTATION`, branch `main`.
+3. Build path: `/`
+4. Set environment variables from `.env.production.example` (especially `DATABASE_URL`, `SECRET_KEY`, `ENCRYPTION_KEY`, `CORS_ORIGINS`).
+5. Assign domain **analysis.hadcreation.in** to the **frontend** service.
+6. Enable HTTPS / Let’s Encrypt in Coolify.
+7. Deploy.
+
+The frontend serves the UI and proxies `/api/*` to the backend container.
+
 ## Quick start
 
 ### 1. Backend

@@ -1,0 +1,11 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+storage/uploads/*
+storage/processed/*
+storage/reports/*
+storage/*.db
+.env
+*.joblib
+*.pt
