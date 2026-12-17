@@ -1,0 +1,4 @@
+# Optional ML / OCR extras — install after core requirements when wheels are available
+torch
+torchvision
+easyocr

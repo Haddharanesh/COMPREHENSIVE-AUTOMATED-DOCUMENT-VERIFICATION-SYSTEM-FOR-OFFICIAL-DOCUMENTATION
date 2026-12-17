@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f6fb;
+  --foreground: #1f1635;
+  --card: #ffffff;
+  --card-border: #e8e0f8;
+  --muted: #6b7280;
+  --primary: #7c3aed;
+  --primary-soft: rgba(124, 58, 237, 0.08);
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #e11d48;
+  --sidebar: #ffffff;
+  --chart-tick: #6b7280;
+  --chart-grid: #ece8f5;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #ddd6fe;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1000px 480px at 8% -8%, rgba(124, 58, 237, 0.08), transparent 55%),
+    radial-gradient(800px 420px at 100% 0%, rgba(167, 139, 250, 0.06), transparent 50%),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.glass {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 1px 2px rgba(31, 22, 53, 0.04), 0 8px 24px rgba(124, 58, 237, 0.05);
+}
+
+.glow-text {
+  color: var(--primary);
+}
+
+.surface-muted {
+  background: #faf8ff;
+  border: 1px solid var(--card-border);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.45s ease-out both;
+}
+
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.1s; }
+.stagger-3 { animation-delay: 0.15s; }
+.stagger-4 { animation-delay: 0.2s; }
