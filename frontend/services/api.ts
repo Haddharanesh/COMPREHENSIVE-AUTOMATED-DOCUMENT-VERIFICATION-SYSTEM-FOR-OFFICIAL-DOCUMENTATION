@@ -46,6 +46,9 @@ async function parseError(res: Response): Promise<string> {
     const data = JSON.parse(raw) as { detail?: unknown; message?: unknown };
     return formatDetail(data.detail ?? data.message ?? raw);
   } catch {
+    if (/internal server error/i.test(raw)) {
+      return "The analysis service restarted or is temporarily unavailable. Retry in a few seconds.";
+    }
     return raw.slice(0, 400);
   }
 }
@@ -122,11 +125,20 @@ export const api = {
   ) => {
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
-      const doc = await request<DocumentDetail>(`/api/documents/${documentId}`);
-      onStatus?.(doc.processing_status);
-      if (doc.processing_status === "completed") return doc;
-      if (doc.processing_status === "failed") {
-        throw new Error(doc.error_message || "Analysis failed");
+      try {
+        const doc = await request<DocumentDetail>(`/api/documents/${documentId}`);
+        onStatus?.(doc.processing_status);
+        if (doc.processing_status === "completed") return doc;
+        if (doc.processing_status === "failed") {
+          throw new Error(doc.error_message || "Analysis failed");
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "";
+        const transient =
+          /temporarily unavailable|Failed to fetch|network|ECONNRESET|Internal Server Error/i.test(
+            message
+          );
+        if (!transient) throw err;
       }
       await sleep(2000);
     }

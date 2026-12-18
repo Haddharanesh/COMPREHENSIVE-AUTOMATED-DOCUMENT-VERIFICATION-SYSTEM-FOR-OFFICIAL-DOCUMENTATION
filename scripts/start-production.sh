@@ -1,8 +1,14 @@
 #!/bin/bash
-set -eu
+set -u
 
 cd /app/backend
-uvicorn main:app --host 127.0.0.1 --port 8000 &
+(
+  while true; do
+    uvicorn main:app --host 127.0.0.1 --port 8000
+    echo "uvicorn exited; restarting in 2s"
+    sleep 2
+  done
+) &
 BACKEND_PID=$!
 
 # Give API a moment to boot
@@ -20,7 +26,7 @@ shutdown() {
 
 trap shutdown SIGTERM SIGINT
 
-while kill -0 "$BACKEND_PID" 2>/dev/null && kill -0 "$FRONTEND_PID" 2>/dev/null; do
+while kill -0 "$FRONTEND_PID" 2>/dev/null; do
   sleep 3
 done
 

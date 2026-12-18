@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -44,6 +45,7 @@ logger = logging.getLogger(__name__)
 file_service = FileService()
 pipeline = AnalysisPipeline()
 reports = ReportGenerator()
+_analysis_lock = threading.Lock()
 
 ALLOWED_TYPES = {"aadhaar", "pan", "driving_license"}
 
@@ -119,9 +121,10 @@ def _run_analysis_job(document_id: int, corrected_fields: Optional[dict] = None)
         doc = db.query(Document).filter(Document.id == document_id).first()
         if not doc:
             return
-        pipeline.run(db, doc, corrected_fields=corrected_fields)
-        reports.save_json(doc)
-        reports.save_pdf(doc)
+        with _analysis_lock:
+            pipeline.run(db, doc, corrected_fields=corrected_fields)
+            reports.save_json(doc)
+            reports.save_pdf(doc)
     except Exception:  # noqa: BLE001
         logger.exception("Background analysis failed document_id=%s", document_id)
     finally:
@@ -181,9 +184,10 @@ def analyze_document(
 ):
     doc = _owned_document(db, user, payload.document_id)
     if sync:
-        pipeline.run(db, doc, corrected_fields=payload.corrected_fields)
-        reports.save_json(doc)
-        reports.save_pdf(doc)
+        with _analysis_lock:
+            pipeline.run(db, doc, corrected_fields=payload.corrected_fields)
+            reports.save_json(doc)
+            reports.save_pdf(doc)
         db.refresh(doc)
         return _serialize_detail(doc)
 
@@ -316,6 +320,8 @@ def delete_document(
     file_service.delete_path(doc.back_file_path)
     file_service.delete_path(doc.processed_path)
     file_service.delete_path(doc.ela_path)
+    file_service.delete_path(str(settings.processed_dir / f"{doc.id}_ocr.png"))
+    file_service.delete_path(str(settings.processed_dir / f"{doc.id}_highlight.png"))
     for report_path in (
         settings.reports_dir / f"report_{doc.id}.json",
         settings.reports_dir / f"report_{doc.id}.pdf",

@@ -3,32 +3,80 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 _reader = None
-_reader_failed = False
+_reader_lock = threading.Lock()
+
+
+def _easyocr_model_dir() -> Path:
+    module_path = os.environ.get("EASYOCR_MODULE_PATH")
+    if module_path:
+        return Path(module_path) / "model"
+    return Path.home() / ".EasyOCR" / "model"
+
+
+def _models_ready(model_dir: Path) -> bool:
+    if not model_dir.exists():
+        return False
+    weights = list(model_dir.glob("*.pth"))
+    return len(weights) >= 2
+
+
+def _clear_corrupt_downloads(model_dir: Path) -> None:
+    if not model_dir.exists():
+        return
+    for pattern in ("temp.zip", "*.zip", "*.part"):
+        for path in model_dir.glob(pattern):
+            try:
+                path.unlink()
+                logger.warning("Removed incomplete EasyOCR download: %s", path.name)
+            except OSError as exc:
+                logger.warning("Could not remove %s: %s", path, exc)
+
+
+def _create_reader(languages: List[str], use_gpu: bool):
+    import easyocr
+
+    model_dir = _easyocr_model_dir()
+    model_dir.mkdir(parents=True, exist_ok=True)
+    download_enabled = not _models_ready(model_dir)
+    return easyocr.Reader(
+        languages,
+        gpu=use_gpu,
+        verbose=False,
+        model_storage_directory=str(model_dir),
+        download_enabled=download_enabled,
+    )
 
 
 def get_reader(languages: Optional[List[str]] = None, use_gpu: bool = False):
-    """Lazy-load EasyOCR reader (heavy import)."""
-    global _reader, _reader_failed
+    """Lazy-load a single shared EasyOCR reader (heavy import)."""
+    global _reader
     if _reader is not None:
         return _reader
-    if _reader_failed:
-        return None
-    try:
-        import easyocr
-
-        _reader = easyocr.Reader(languages or ["en"], gpu=use_gpu, verbose=False)
-        return _reader
-    except Exception as exc:  # noqa: BLE001
-        logger.error("EasyOCR initialization failed: %s", exc)
-        _reader_failed = True
-        return None
+    with _reader_lock:
+        if _reader is not None:
+            return _reader
+        langs = languages or ["en"]
+        try:
+            _reader = _create_reader(langs, use_gpu)
+            return _reader
+        except Exception as first_exc:  # noqa: BLE001
+            logger.error("EasyOCR initialization failed: %s", first_exc)
+            _clear_corrupt_downloads(_easyocr_model_dir())
+            try:
+                _reader = _create_reader(langs, use_gpu)
+                return _reader
+            except Exception as exc:  # noqa: BLE001
+                logger.error("EasyOCR initialization retry failed: %s", exc)
+                return None
 
 
 class OCRExtractor:

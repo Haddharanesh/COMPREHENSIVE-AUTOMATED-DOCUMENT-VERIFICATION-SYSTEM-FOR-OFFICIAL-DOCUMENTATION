@@ -21,7 +21,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     BACKEND_URL=http://127.0.0.1:8000 \
-    CORS_ORIGINS=https://analysis.hadcreation.in
+    CORS_ORIGINS=https://analysis.hadcreation.in \
+    EASYOCR_MODULE_PATH=/opt/easyocr \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    TORCH_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2
 
 WORKDIR /app
 
@@ -39,7 +45,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY backend/requirements.txt backend/requirements-ml.txt ./backend/
 RUN pip install --upgrade pip \
-    && pip install -r backend/requirements.txt
+    && pip install -r backend/requirements.txt \
+    && python -c "import easyocr; easyocr.Reader(['en'], gpu=False, verbose=False, model_storage_directory='/opt/easyocr/model')" \
+    && test -n "$(find /opt/easyocr/model -name '*.pth' -print -quit)"
 
 COPY backend/ ./backend/
 COPY --from=frontend-build /frontend/.next/standalone ./frontend/
@@ -51,7 +59,9 @@ RUN chmod +x /start-production.sh \
     && mkdir -p /app/backend/storage/uploads \
        /app/backend/storage/processed \
        /app/backend/storage/reports \
-       /app/backend/trained_models
+       /app/backend/trained_models \
+    && cd /app/backend \
+    && python -m app.ml.train_risk_classifier --synthetic --output-dir /app/backend/trained_models
 
 EXPOSE 3000 8000
 

@@ -54,17 +54,22 @@ class AnalysisPipeline:
             source = Path(document.file_path)
             processed_path = settings.processed_dir / f"{document.id}_processed.png"
             ela_path = settings.processed_dir / f"{document.id}_ela.png"
+            ocr_path = settings.processed_dir / f"{document.id}_ocr.png"
 
             logger.info("Preprocessing document_id=%s", document.id)
             preprocess_meta = self.preprocessor.process(source, processed_path)
             document.processed_path = str(processed_path)
+
+            # EasyOCR works on the colour/original page, not the thresholded preview.
+            ocr_image = self.preprocessor.resize_keep_aspect(self.preprocessor.load_image(source))
+            self.preprocessor.save_image(ocr_image, ocr_path)
 
             logger.info("Running ELA document_id=%s", document.id)
             ela_results = self.ela.analyze(source, ela_path)
             document.ela_path = str(ela_path)
 
             logger.info("Running OCR document_id=%s", document.id)
-            ocr_raw = self.ocr.extract(processed_path, document.document_type)
+            ocr_raw = self.ocr.extract(ocr_path, document.document_type)
             fields = ocr_raw.get("extracted_fields", {})
             if corrected_fields:
                 for key, value in corrected_fields.items():
@@ -85,13 +90,13 @@ class AnalysisPipeline:
 
             logger.info("Feature analysis document_id=%s", document.id)
             feature_results = self.features.analyze(
-                processed_path, ocr_raw.get("bounding_boxes") or []
+                ocr_path, ocr_raw.get("bounding_boxes") or []
             )
 
             highlight_path = settings.processed_dir / f"{document.id}_highlight.png"
             logger.info("Creating review highlights document_id=%s", document.id)
             highlight_meta = self.highlighter.create(
-                source,
+                ocr_path,
                 highlight_path,
                 bounding_boxes=ocr_raw.get("bounding_boxes") or [],
                 ela_path=ela_path,
