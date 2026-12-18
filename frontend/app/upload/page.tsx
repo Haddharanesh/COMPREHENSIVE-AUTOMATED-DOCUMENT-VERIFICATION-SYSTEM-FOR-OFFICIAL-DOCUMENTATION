@@ -73,7 +73,16 @@ export default function UploadPage() {
       const uploaded = await api.upload(documentType, front, back);
       setProgress(45);
       setStatus("Running image processing, OCR, and risk screening…");
-      const result = await api.analyze(uploaded.id, undefined, true);
+      await api.analyze(uploaded.id, undefined, false);
+      const result = await api.waitForAnalysis(uploaded.id, (statusValue) => {
+        if (statusValue === "queued") {
+          setProgress(55);
+          setStatus("Queued for analysis…");
+        } else if (statusValue === "processing") {
+          setProgress(75);
+          setStatus("Analysing document…");
+        }
+      });
       setProgress(100);
       setStatus("Analysis complete");
       router.push(`/results/${result.id}`);

@@ -22,6 +22,38 @@ export function clearToken() {
   localStorage.removeItem("auth_token");
 }
 
+function formatDetail(detail: unknown): string {
+  if (!detail) return "Request failed";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && "msg" in item) {
+          return String((item as { msg: string }).msg);
+        }
+        return JSON.stringify(item);
+      })
+      .join("; ");
+  }
+  return JSON.stringify(detail);
+}
+
+async function parseError(res: Response): Promise<string> {
+  const raw = await res.text();
+  if (!raw) return `Request failed (${res.status})`;
+  try {
+    const data = JSON.parse(raw) as { detail?: unknown; message?: unknown };
+    return formatDetail(data.detail ?? data.message ?? raw);
+  } catch {
+    return raw.slice(0, 400);
+  }
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   const token = getToken();
@@ -32,14 +64,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   if (!res.ok) {
-    let detail = "Request failed";
-    try {
-      const data = await res.json();
-      detail = data.detail || JSON.stringify(data);
-    } catch {
-      detail = await res.text();
-    }
-    throw new Error(typeof detail === "string" ? detail : "Request failed");
+    throw new Error(await parseError(res));
   }
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get("content-type") || "";
@@ -84,11 +109,29 @@ export const api = {
     }>("/api/documents/upload", { method: "POST", body: form });
   },
 
-  analyze: (documentId: number, correctedFields?: Record<string, string>, sync = true) =>
+  analyze: (documentId: number, correctedFields?: Record<string, string>, sync = false) =>
     request<DocumentDetail>(`/api/documents/analyze?sync=${sync}`, {
       method: "POST",
       body: JSON.stringify({ document_id: documentId, corrected_fields: correctedFields || null }),
     }),
+
+  waitForAnalysis: async (
+    documentId: number,
+    onStatus?: (status: string) => void,
+    timeoutMs = 180000
+  ) => {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      const doc = await request<DocumentDetail>(`/api/documents/${documentId}`);
+      onStatus?.(doc.processing_status);
+      if (doc.processing_status === "completed") return doc;
+      if (doc.processing_status === "failed") {
+        throw new Error(doc.error_message || "Analysis failed");
+      }
+      await sleep(2000);
+    }
+    throw new Error("Analysis is taking longer than expected. Check History for the latest status.");
+  },
 
   getDocument: (id: number) => request<DocumentDetail>(`/api/documents/${id}`),
 

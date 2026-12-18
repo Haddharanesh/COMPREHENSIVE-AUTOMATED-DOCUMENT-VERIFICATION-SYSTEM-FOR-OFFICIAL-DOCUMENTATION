@@ -96,7 +96,8 @@ export default function ResultsPage() {
   async function reanalyze() {
     setSaving(true);
     try {
-      const updated = await api.analyze(id, editing, true);
+      await api.analyze(id, editing, false);
+      const updated = await api.waitForAnalysis(id);
       setDoc(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Re-analysis failed");
